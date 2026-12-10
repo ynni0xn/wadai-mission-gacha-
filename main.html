@@ -1,1 +1,391 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>話題ガチャ・ミッションガチャ</title>
+  <style>
+    :root {
+      --bg-color: #f0f8f3;
+      --card-bg: #ffffff;
+      --border-soft: #d6ecdf;
+      --text-main: #354f40;
+      --text-sub: #7a9485;
+      --mint-light: #e3f4ea;
+      --mint-main: #b7e4ca;
+      --mint-deep: #86cca5;
+    }
 
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Hiragino Maru Gothic ProN", "Yu Gothic", -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 420px;
+      background-color: var(--card-bg);
+      border-radius: 28px;
+      padding: 28px 22px;
+      box-shadow: 0 8px 24px rgba(114, 166, 136, 0.12);
+      border: 1.5px solid var(--border-soft);
+    }
+
+    .step-label {
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--text-sub);
+      margin-bottom: 12px;
+    }
+
+    .select-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    button {
+      border: none;
+      border-radius: 999px;
+      font-family: inherit;
+      font-weight: bold;
+      cursor: pointer;
+      transition: transform 0.12s ease, background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    button:active {
+      transform: scale(0.96);
+    }
+
+    .btn-select {
+      padding: 13px 8px;
+      font-size: 0.86rem;
+      background-color: #f6fbf8;
+      color: var(--text-sub);
+      border: 1.5px solid var(--border-soft);
+    }
+
+    .btn-select.active {
+      background-color: var(--mint-main);
+      color: #264232;
+      border-color: var(--mint-deep);
+    }
+
+    .draw-panel {
+      display: none;
+      background-color: #f8fcfa;
+      border: 1.5px solid var(--border-soft);
+      border-radius: 22px;
+      padding: 20px 16px;
+      text-align: center;
+      margin-bottom: 16px;
+    }
+
+    .draw-panel.show {
+      display: block;
+      animation: fadeIn 0.25s ease-out;
+    }
+
+    .selected-title {
+      font-size: 1.05rem;
+      font-weight: bold;
+      color: var(--text-main);
+      margin-bottom: 14px;
+    }
+
+    .btn-draw {
+      width: 100%;
+      padding: 14px;
+      font-size: 0.95rem;
+      background-color: var(--mint-deep);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(134, 204, 165, 0.35);
+    }
+
+    .btn-draw:hover {
+      background-color: #77c298;
+    }
+
+    .result-area {
+      display: none;
+      text-align: center;
+      margin-top: 18px;
+    }
+
+    .result-area.show {
+      display: block;
+      animation: fadeIn 0.3s ease-out;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .result-img {
+      width: 100%;
+      border-radius: 16px;
+      display: block;
+      margin-bottom: 12px;
+      box-shadow: 0 4px 14px rgba(100, 150, 120, 0.12);
+    }
+
+    .btn-save {
+      width: 100%;
+      padding: 12px;
+      font-size: 0.84rem;
+      background-color: var(--mint-light);
+      color: var(--text-main);
+      border: 1.5px solid var(--mint-main);
+    }
+
+    .btn-save:hover {
+      background-color: #d4eee0;
+    }
+
+    .save-note {
+      margin-top: 8px;
+      font-size: 0.72rem;
+      color: var(--text-sub);
+    }
+
+    .reroll-note {
+      margin-top: 20px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border-soft);
+      text-align: center;
+      font-size: 0.73rem;
+      color: var(--text-sub);
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <p class="step-label">引くガチャを選択してください</p>
+
+    <div class="select-group">
+      <button class="btn-select" id="selectTopic" onclick="selectMode('topic')">話題ガチャ</button>
+      <button class="btn-select" id="selectMission" onclick="selectMode('mission')">ミッションガチャ</button>
+    </div>
+
+    <div class="draw-panel" id="drawPanel">
+      <h1 class="selected-title" id="selectedTitle"></h1>
+      <button class="btn-draw" onclick="drawGacha()">ガチャを引く</button>
+    </div>
+
+    <div class="result-area" id="resultArea">
+      <img id="resultImg" class="result-img" alt="ガチャ結果">
+      <button class="btn-save" onclick="downloadImage()">画像を保存する</button>
+      <p class="save-note">保存できない場合は画像を長押しして保存してください</p>
+    </div>
+
+    <p class="reroll-note">※設定上どうしても難しい場合のみ、1回まで引き直し可</p>
+  </div>
+
+  <script>
+    const topics = [
+      "相手への偏見",
+      "好きな食べ物 / 飲み物",
+      "眠れない夜の過ごし方",
+      "最近、少しだけ心が動いた（嬉しかった・悲しかった・驚いた）こと",
+      "自分 / 相手を動物に例えるなら",
+      "誰にも言っていない小さな秘密",
+      "あだ名を考える",
+      "今日の昼ご飯"
+    ];
+
+    const missions = [
+      "会話の中で相手の下の名前を【３回】呼ぶ",
+      "相手の好きなタイプを聞く",
+      "得意なことをアピールする",
+      "会話の中でさりげなく「あなたのこういうところ好き / 素敵だと思う」と伝える",
+      "いつか相手としたいことを伝える",
+      "相手の口調 / 口癖を真似する"
+    ];
+
+    let selectedMode = null;
+    let lastPicked = { topic: null, mission: null };
+    let currentImageData = "";
+    let currentFileName = "gacha.png";
+
+    function selectMode(mode) {
+      selectedMode = mode;
+
+      document.getElementById('selectTopic').classList.toggle('active', mode === 'topic');
+      document.getElementById('selectMission').classList.toggle('active', mode === 'mission');
+
+      const titleEl = document.getElementById('selectedTitle');
+      titleEl.textContent = mode === 'topic' ? "話題ガチャ" : "ミッションガチャ";
+
+      const drawPanel = document.getElementById('drawPanel');
+      drawPanel.classList.remove('show');
+      void drawPanel.offsetWidth;
+      drawPanel.classList.add('show');
+
+      document.getElementById('resultArea').classList.remove('show');
+    }
+
+    function drawGacha() {
+      if (!selectedMode) return;
+
+      const list = selectedMode === 'topic' ? topics : missions;
+      const candidates = list.length > 1
+        ? list.filter(item => item !== lastPicked[selectedMode])
+        : list;
+      const picked = candidates[Math.floor(Math.random() * candidates.length)];
+      lastPicked[selectedMode] = picked;
+
+      const now = new Date();
+      const timeStr = now.getHours().toString().padStart(2, '0') + ":" + now.getMinutes().toString().padStart(2, '0');
+      const titleStr = selectedMode === 'topic' ? "話題ガチャ" : "ミッションガチャ";
+
+      currentFileName = `${titleStr}_${timeStr.replace(':', '')}.png`;
+      currentImageData = createCardImage(titleStr, picked, timeStr, selectedMode);
+
+      const resultImg = document.getElementById('resultImg');
+      resultImg.src = currentImageData;
+
+      const resultArea = document.getElementById('resultArea');
+      resultArea.classList.remove('show');
+      void resultArea.offsetWidth;
+      resultArea.classList.add('show');
+    }
+
+    function drawRoundRect(ctx, x, y, width, height, radius) {
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.lineTo(x + width - radius, y);
+      ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+      ctx.lineTo(x + width, y + height - radius);
+      ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+      ctx.lineTo(x + radius, y + height);
+      ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+      ctx.lineTo(x, y + radius);
+      ctx.quadraticCurveTo(x, y, x + radius, y);
+      ctx.closePath();
+    }
+
+    function getWrappedLines(ctx, text, maxWidth) {
+      const lines = [];
+      let currentLine = "";
+      for (const char of text) {
+        const testLine = currentLine + char;
+        if (ctx.measureText(testLine).width > maxWidth && currentLine !== "") {
+          lines.push(currentLine);
+          currentLine = char;
+        } else {
+          currentLine = testLine;
+        }
+      }
+      if (currentLine) lines.push(currentLine);
+      return lines;
+    }
+
+    function createCardImage(title, text, timeStr, mode) {
+      const canvas = document.createElement('canvas');
+      const width = 800;
+      const height = 520;
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+
+      const grad = ctx.createLinearGradient(0, 0, width, height);
+      grad.addColorStop(0, "#d4f0df");
+      grad.addColorStop(1, "#bde6ce");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, width, height);
+
+      ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
+      const spacing = 46;
+      for (let y = 16; y < height; y += spacing) {
+        const offset = ((y / spacing) % 2) * (spacing / 2);
+        for (let x = 16 + offset; x < width; x += spacing) {
+          ctx.beginPath();
+          ctx.arc(x, y, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ctx.save();
+      ctx.shadowColor = "rgba(72, 130, 96, 0.18)";
+      ctx.shadowBlur = 24;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 8;
+      drawRoundRect(ctx, 44, 44, width - 88, height - 88, 38);
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      drawRoundRect(ctx, 60, 60, width - 120, height - 120, 28);
+      ctx.setLineDash([7, 7]);
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = "#cdebd9";
+      ctx.stroke();
+      ctx.restore();
+
+      const badgeW = 240;
+      const badgeH = 44;
+      const badgeX = (width - badgeW) / 2;
+      const badgeY = 88;
+      drawRoundRect(ctx, badgeX, badgeY, badgeW, badgeH, 22);
+      ctx.fillStyle = mode === 'topic' ? "#e3f4ea" : "#b7e4ca";
+      ctx.fill();
+
+      ctx.font = "bold 22px 'Hiragino Maru Gothic ProN', 'Yu Gothic', sans-serif";
+      ctx.fillStyle = mode === 'topic' ? "#3e6b50" : "#264232";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(title, width / 2, badgeY + badgeH / 2 + 1);
+
+      ctx.font = "bold 33px 'Hiragino Maru Gothic ProN', 'Yu Gothic', sans-serif";
+      ctx.fillStyle = "#354f40";
+      const maxTextWidth = width - 190;
+      const lines = getWrappedLines(ctx, text, maxTextWidth);
+      const lineHeight = 52;
+      const totalTextHeight = lines.length * lineHeight;
+      const startY = (height / 2) - (totalTextHeight / 2) + (lineHeight / 2) + 8;
+
+      lines.forEach((line, index) => {
+        ctx.fillText(line, width / 2, startY + index * lineHeight);
+      });
+
+      const footerY = height - 92;
+      ctx.font = "19px 'Hiragino Maru Gothic ProN', 'Yu Gothic', sans-serif";
+      ctx.fillStyle = "#7a9485";
+      const timeLabel = `引いた時刻  ${timeStr}`;
+      ctx.fillText(timeLabel, width / 2, footerY);
+
+      const textMetrics = ctx.measureText(timeLabel).width;
+      ctx.fillStyle = "#b7e4ca";
+      ctx.beginPath();
+      ctx.arc(width / 2 - textMetrics / 2 - 18, footerY, 4, 0, Math.PI * 2);
+      ctx.arc(width / 2 + textMetrics / 2 + 18, footerY, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      return canvas.toDataURL("image/png");
+    }
+
+    function downloadImage() {
+      if (!currentImageData) return;
+      const link = document.createElement('a');
+      link.download = currentFileName;
+      link.href = currentImageData;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+  </script>
+</body>
+</html>
